@@ -1,0 +1,394 @@
+
+# ============================================================
+# 阿尔忒弥斯实验室 · Clash 完美分流 3.1
+# Clash Verge / Mihomo 全局扩展覆写
+# 仅粘贴到「全局扩展覆写」，不要替换机场订阅主配置。
+# ============================================================
+
+# -------------------- 核心设置 --------------------
+mode: rule
+ipv6: false
+geodata-mode: true
+unified-delay: true
+tcp-concurrent: true
+
+# 软件分流依赖进程识别；桌面端启用
+find-process-mode: always
+
+# -------------------- TUN --------------------
+tun:
+  enable: true
+  stack: mixed
+  dns-mode: hijack
+  auto-route: true
+  auto-detect-interface: true
+  strict-route: true
+  dns-hijack:
+    - any:53
+    - tcp://any:53
+
+# -------------------- DNS --------------------
+dns:
+  enable: true
+  listen: 127.0.0.1:1053
+  ipv6: false
+
+  enhanced-mode: fake-ip
+  fake-ip-range: 198.18.0.1/16
+  fake-ip-filter-mode: blacklist
+  fake-ip-filter:
+    - '*.lan'
+    - '+.local'
+    - '+.localhost'
+    - '+.home.arpa'
+    - '+.push.apple.com'
+    - '+.msftconnecttest.com'
+    - '+.msftncsi.com'
+
+  # 国内域名使用国内 DoH，其他域名使用海外 DoH
+  respect-rules: true
+  default-nameserver:
+    - 223.5.5.5
+    - 223.6.6.6
+
+  nameserver:
+    - https://dns.cloudflare.com/dns-query
+    - https://dns.google/dns-query
+
+  nameserver-policy:
+    'geosite:cn':
+      - https://doh.pub/dns-query
+      - https://dns.alidns.com/dns-query
+
+  # 节点域名解析单独走国内 DNS，避免代理 DNS 递归
+  proxy-server-nameserver:
+    - https://doh.pub/dns-query
+    - https://dns.alidns.com/dns-query
+
+# -------------------- Rule Providers --------------------
+rule-providers:
+  ads:
+    type: http
+    behavior: classical
+    format: yaml
+    interval: 86400
+    url: "https://cdn.jsdelivr.net/gh/n0de-sudo/Perfect-Rules@main/Clash/rules/ads.yaml"
+
+  ai:
+    type: http
+    behavior: classical
+    format: yaml
+    interval: 86400
+    url: "https://cdn.jsdelivr.net/gh/n0de-sudo/Perfect-Rules@main/Clash/rules/ai.yaml"
+
+  youtube:
+    type: http
+    behavior: classical
+    format: yaml
+    interval: 86400
+    url: "https://cdn.jsdelivr.net/gh/n0de-sudo/Perfect-Rules@main/Clash/rules/youtube.yaml"
+
+  crypto:
+    type: http
+    behavior: classical
+    format: yaml
+    interval: 86400
+    url: "https://cdn.jsdelivr.net/gh/n0de-sudo/Perfect-Rules@main/Clash/rules/crypto.yaml"
+
+  disney:
+    type: http
+    behavior: classical
+    format: yaml
+    interval: 86400
+    url: "https://cdn.jsdelivr.net/gh/n0de-sudo/Perfect-Rules@main/Clash/rules/disney.yaml"
+
+  apple:
+    type: http
+    behavior: classical
+    format: yaml
+    interval: 86400
+    url: "https://cdn.jsdelivr.net/gh/n0de-sudo/Perfect-Rules@main/Clash/rules/apple.yaml"
+
+  google:
+    type: http
+    behavior: classical
+    format: yaml
+    interval: 86400
+    url: "https://cdn.jsdelivr.net/gh/n0de-sudo/Perfect-Rules@main/Clash/rules/google.yaml"
+
+  software:
+    type: http
+    behavior: classical
+    format: yaml
+    interval: 86400
+    url: "https://cdn.jsdelivr.net/gh/n0de-sudo/Perfect-Rules@main/Clash/rules/software.yaml"
+
+# -------------------- Proxy Groups --------------------
+proxy-groups:
+
+  # ==================== 用户自选组 ====================
+
+  - name: "🚀 默认代理 [自选]"
+    type: select
+    proxies:
+      - "♻️ 自动选择 [系统]"
+      - "🇭🇰 香港节点 [系统]"
+      - "🇯🇵 日本节点 [系统]"
+      - "🇸🇬 新加坡节点 [系统]"
+      - "🇺🇸 美国节点 [系统]"
+      - "🇹🇼 台湾节点 [系统]"
+      - "🌍 其他地区 [系统]"
+      - "🌐 全部节点 [系统]"
+
+  - name: "🤖 AI服务 [自选]"
+    type: select
+    proxies:
+      - "🇺🇸 美国节点 [系统]"
+      - "🇯🇵 日本节点 [系统]"
+      - "🇸🇬 新加坡节点 [系统]"
+      - "🇭🇰 香港节点 [系统]"
+      - "🇹🇼 台湾节点 [系统]"
+      - "🌍 其他地区 [系统]"
+      - "🌐 全部节点 [系统]"
+      - DIRECT
+
+  - name: "📺 油管专用 [自选]"
+    type: select
+    proxies:
+      - "🇭🇰 香港节点 [系统]"
+      - "🇺🇸 美国节点 [系统]"
+      - "🇯🇵 日本节点 [系统]"
+      - "🇸🇬 新加坡节点 [系统]"
+      - "🇹🇼 台湾节点 [系统]"
+      - "🌍 其他地区 [系统]"
+      - "🌐 全部节点 [系统]"
+      - DIRECT
+
+  - name: "🎬 流媒体 [自选]"
+    type: select
+    proxies:
+      - "🇺🇸 美国节点 [系统]"
+      - "🇯🇵 日本节点 [系统]"
+      - "🇭🇰 香港节点 [系统]"
+      - "🇸🇬 新加坡节点 [系统]"
+      - "🇹🇼 台湾节点 [系统]"
+      - "🌍 其他地区 [系统]"
+      - "🌐 全部节点 [系统]"
+      - DIRECT
+
+  - name: "💬 电报专用 [自选]"
+    type: select
+    proxies:
+      - "🇭🇰 香港节点 [系统]"
+      - "🇸🇬 新加坡节点 [系统]"
+      - "🇯🇵 日本节点 [系统]"
+      - "🇺🇸 美国节点 [系统]"
+      - "🇹🇼 台湾节点 [系统]"
+      - "🌍 其他地区 [系统]"
+      - "🌐 全部节点 [系统]"
+      - DIRECT
+
+  - name: "Ⓜ️ 微软服务 [自选]"
+    type: select
+    proxies:
+      - "🇯🇵 日本节点 [系统]"
+      - "🇸🇬 新加坡节点 [系统]"
+      - "🇺🇸 美国节点 [系统]"
+      - "🇭🇰 香港节点 [系统]"
+      - "🇹🇼 台湾节点 [系统]"
+      - "🌍 其他地区 [系统]"
+      - "🌐 全部节点 [系统]"
+      - DIRECT
+
+  - name: "🍎 苹果服务 [自选]"
+    type: select
+    proxies:
+      - "🇭🇰 香港节点 [系统]"
+      - "🇯🇵 日本节点 [系统]"
+      - "🇸🇬 新加坡节点 [系统]"
+      - "🇺🇸 美国节点 [系统]"
+      - "🇹🇼 台湾节点 [系统]"
+      - "🌍 其他地区 [系统]"
+      - "🌐 全部节点 [系统]"
+      - DIRECT
+
+  - name: "🔍 谷歌服务 [自选]"
+    type: select
+    proxies:
+      - "🇺🇸 美国节点 [系统]"
+      - "🇯🇵 日本节点 [系统]"
+      - "🇸🇬 新加坡节点 [系统]"
+      - "🇭🇰 香港节点 [系统]"
+      - "🇹🇼 台湾节点 [系统]"
+      - "🌍 其他地区 [系统]"
+      - "🌐 全部节点 [系统]"
+      - DIRECT
+
+  - name: "💰 币圈专用 [自选]"
+    type: select
+    proxies:
+      - "🇭🇰 香港节点 [系统]"
+      - "🇸🇬 新加坡节点 [系统]"
+      - "🇯🇵 日本节点 [系统]"
+      - "🇺🇸 美国节点 [系统]"
+      - "🇹🇼 台湾节点 [系统]"
+      - "🌍 其他地区 [系统]"
+      - "🌐 全部节点 [系统]"
+      - DIRECT
+
+  - name: "🖥️ 软件分流 [自选]"
+    type: select
+    proxies:
+      - "🚀 默认代理 [自选]"
+      - "♻️ 自动选择 [系统]"
+      - "🇭🇰 香港节点 [系统]"
+      - "🇯🇵 日本节点 [系统]"
+      - "🇸🇬 新加坡节点 [系统]"
+      - "🇺🇸 美国节点 [系统]"
+      - "🇹🇼 台湾节点 [系统]"
+      - "🌍 其他地区 [系统]"
+      - "🌐 全部节点 [系统]"
+      - DIRECT
+
+  # ==================== 系统组 ====================
+
+  - name: "🌐 全部节点 [系统]"
+    type: select
+    include-all-proxies: true
+    exclude-type: direct
+    exclude-filter: '(?i)官网|流量|剩余|到期|过期|套餐|订阅|重置|traffic|expire|expired|subscription|reset|official|website'
+
+  - name: "♻️ 自动选择 [系统]"
+    type: url-test
+    include-all-proxies: true
+    exclude-type: direct
+    filter: '(?i)^(?!.*(?:官网|流量|剩余|到期|过期|套餐|订阅|重置|traffic|expire|expired|subscription|reset|official|website)).*$'
+    url: "https://cp.cloudflare.com/generate_204"
+    expected-status: 204
+    interval: 300
+    timeout: 5000
+    max-failed-times: 3
+    tolerance: 50
+    lazy: true
+
+  # ==================== 地区测速组 ====================
+
+  - name: "🇭🇰 香港节点 [系统]"
+    type: url-test
+    include-all-proxies: true
+    filter: '(?i)^(?=.*(?:🇭🇰|香港|Hong[ -]?Kong|\bHK[0-9]*\b|\bHKG[0-9]*\b))(?!.*(?:官网|流量|剩余|到期|过期|套餐|订阅|重置|traffic|expire|expired|subscription|reset|official|website)).*$'
+    exclude-type: direct
+    url: "https://cp.cloudflare.com/generate_204"
+    expected-status: 204
+    interval: 300
+    timeout: 5000
+    max-failed-times: 3
+    tolerance: 50
+    lazy: true
+
+  - name: "🇯🇵 日本节点 [系统]"
+    type: url-test
+    include-all-proxies: true
+    filter: '(?i)^(?=.*(?:🇯🇵|日本|Japan|Tokyo|Osaka|\bJP[0-9]*\b|\bJPN[0-9]*\b))(?!.*(?:官网|流量|剩余|到期|过期|套餐|订阅|重置|traffic|expire|expired|subscription|reset|official|website)).*$'
+    exclude-type: direct
+    url: "https://cp.cloudflare.com/generate_204"
+    expected-status: 204
+    interval: 300
+    timeout: 5000
+    max-failed-times: 3
+    tolerance: 50
+    lazy: true
+
+  - name: "🇸🇬 新加坡节点 [系统]"
+    type: url-test
+    include-all-proxies: true
+    filter: '(?i)^(?=.*(?:🇸🇬|新加坡|Singapore|\bSG[0-9]*\b|\bSGP[0-9]*\b))(?!.*(?:官网|流量|剩余|到期|过期|套餐|订阅|重置|traffic|expire|expired|subscription|reset|official|website)).*$'
+    exclude-type: direct
+    url: "https://cp.cloudflare.com/generate_204"
+    expected-status: 204
+    interval: 300
+    timeout: 5000
+    max-failed-times: 3
+    tolerance: 50
+    lazy: true
+
+  - name: "🇺🇸 美国节点 [系统]"
+    type: url-test
+    include-all-proxies: true
+    filter: '(?i)^(?=.*(?:🇺🇸|美国|United[ -]?States|Los[ -]?Angeles|New[ -]?York|San[ -]?Francisco|\bUS[0-9]*\b|\bUSA[0-9]*\b))(?!.*(?:官网|流量|剩余|到期|过期|套餐|订阅|重置|traffic|expire|expired|subscription|reset|official|website)).*$'
+    exclude-type: direct
+    url: "https://cp.cloudflare.com/generate_204"
+    expected-status: 204
+    interval: 300
+    timeout: 5000
+    max-failed-times: 3
+    tolerance: 50
+    lazy: true
+
+  - name: "🇹🇼 台湾节点 [系统]"
+    type: url-test
+    include-all-proxies: true
+    filter: '(?i)^(?=.*(?:🇹🇼|台湾|Taiwan|Taipei|\bTW[0-9]*\b|\bTWN[0-9]*\b))(?!.*(?:官网|流量|剩余|到期|过期|套餐|订阅|重置|traffic|expire|expired|subscription|reset|official|website)).*$'
+    exclude-type: direct
+    url: "https://cp.cloudflare.com/generate_204"
+    expected-status: 204
+    interval: 300
+    timeout: 5000
+    max-failed-times: 3
+    tolerance: 50
+    lazy: true
+
+  # 其他地区：排除上面五个地区
+  - name: "🌍 其他地区 [系统]"
+    type: select
+    include-all-proxies: true
+    exclude-type: direct
+    exclude-filter: '(?i)官网|流量|剩余|到期|过期|套餐|订阅|重置|traffic|expire|expired|subscription|reset|official|website|🇭🇰|🇯🇵|🇸🇬|🇺🇸|🇹🇼|香港|日本|新加坡|美国|台湾|\bHK[0-9]*\b|\bHKG[0-9]*\b|\bJP[0-9]*\b|\bJPN[0-9]*\b|\bSG[0-9]*\b|\bSGP[0-9]*\b|\bUS[0-9]*\b|\bUSA[0-9]*\b|\bTW[0-9]*\b|\bTWN[0-9]*\b|Hong[ -]?Kong|Japan|Tokyo|Osaka|Singapore|United[ -]?States|Los[ -]?Angeles|New[ -]?York|San[ -]?Francisco|Taiwan|Taipei'
+
+  # ==================== 广告拦截 ====================
+
+  - name: "🛑 广告拦截 [系统]"
+    type: select
+    proxies:
+      - REJECT
+      - DIRECT
+
+# -------------------- Rules --------------------
+rules:
+  # 局域网优先
+  - "GEOSITE,private,DIRECT"
+  - "GEOIP,private,DIRECT,no-resolve"
+
+  # 广告优先于软件进程规则
+  - "RULE-SET,ads,🛑 广告拦截 [系统]"
+
+  # 软件进程分流
+  - "RULE-SET,software,🖥️ 软件分流 [自选]"
+
+  # AI
+  - "RULE-SET,ai,🤖 AI服务 [自选]"
+
+  # YouTube
+  - "RULE-SET,youtube,📺 油管专用 [自选]"
+
+  # 币圈
+  - "RULE-SET,crypto,💰 币圈专用 [自选]"
+
+  # 流媒体
+  - "RULE-SET,disney,🎬 流媒体 [自选]"
+  - "GEOSITE,netflix,🎬 流媒体 [自选]"
+
+  # Apple / Google
+  - "RULE-SET,apple,🍎 苹果服务 [自选]"
+  - "RULE-SET,google,🔍 谷歌服务 [自选]"
+
+  # Telegram / Microsoft
+  - "GEOSITE,telegram,💬 电报专用 [自选]"
+  - "GEOSITE,microsoft,Ⓜ️ 微软服务 [自选]"
+
+  # 中国大陆
+  - "GEOSITE,CN,DIRECT"
+  - "GEOIP,CN,DIRECT,no-resolve"
+
+  # 其余流量
+  - "MATCH,🚀 默认代理 [自选]"
