@@ -1,8 +1,11 @@
-
 # ============================================================
-# 阿尔忒弥斯实验室 · Clash 完美分流 3.1
-# Clash Verge / Mihomo 全局扩展覆写
-# 仅粘贴到「全局扩展覆写」，不要替换机场订阅主配置。
+# 阿尔忒弥斯实验室 · Clash 完美分流 3.2 手机覆写
+# 用在订阅上面，不要把本文件当成唯一配置，里面没有节点。
+# Android：Clash Meta、FlClash 的「覆写」
+# iOS：Stash 的覆写。需要较新的 Mihomo 内核（include-all-proxies）
+# 不要用于 Shadowrocket、Surge、Quantumult X
+# 手机的 VPN 开关代替 TUN，本文件不写 tun
+# iOS 不能按应用分流，只靠下面的域名规则
 # ============================================================
 
 # -------------------- 核心设置 --------------------
@@ -12,26 +15,15 @@ geodata-mode: true
 unified-delay: true
 tcp-concurrent: true
 
-# 软件分流依赖进程识别；桌面端启用
+# Android 包名规则需要进程识别。iOS 会忽略这些规则。
 find-process-mode: always
-
-# -------------------- TUN --------------------
-tun:
-  enable: true
-  stack: mixed
-  dns-mode: hijack
-  auto-route: true
-  auto-detect-interface: true
-  strict-route: true
-  dns-hijack:
-    - any:53
-    - tcp://any:53
 
 # -------------------- DNS --------------------
 dns:
   enable: true
   listen: 127.0.0.1:1053
   ipv6: false
+  prefer-h3: false
 
   enhanced-mode: fake-ip
   fake-ip-range: 198.18.0.1/16
@@ -45,7 +37,7 @@ dns:
     - '+.msftconnecttest.com'
     - '+.msftncsi.com'
 
-  # 国内域名使用国内 DoH，其他域名使用海外 DoH
+  # 国内域名走国内 DoH，代理域名走海外 DoH
   respect-rules: true
   default-nameserver:
     - 223.5.5.5
@@ -55,73 +47,39 @@ dns:
     - https://dns.cloudflare.com/dns-query
     - https://dns.google/dns-query
 
+  direct-nameserver:
+    - https://doh.pub/dns-query
+    - https://dns.alidns.com/dns-query
+
   nameserver-policy:
     'geosite:cn':
       - https://doh.pub/dns-query
       - https://dns.alidns.com/dns-query
 
-  # 节点域名解析单独走国内 DNS，避免代理 DNS 递归
+  # 节点域名单独走国内 DNS，避免代理 DNS 递归
   proxy-server-nameserver:
     - https://doh.pub/dns-query
     - https://dns.alidns.com/dns-query
 
-# -------------------- Rule Providers --------------------
-rule-providers:
-  ads:
-    type: http
-    behavior: classical
-    format: yaml
-    interval: 86400
-    url: "https://cdn.jsdelivr.net/gh/n0de-sudo/Perfect-Rules@main/Clash/rules/ads.yaml"
-
-  ai:
-    type: http
-    behavior: classical
-    format: yaml
-    interval: 86400
-    url: "https://cdn.jsdelivr.net/gh/n0de-sudo/Perfect-Rules@main/Clash/rules/ai.yaml"
-
-  youtube:
-    type: http
-    behavior: classical
-    format: yaml
-    interval: 86400
-    url: "https://cdn.jsdelivr.net/gh/n0de-sudo/Perfect-Rules@main/Clash/rules/youtube.yaml"
-
-  crypto:
-    type: http
-    behavior: classical
-    format: yaml
-    interval: 86400
-    url: "https://cdn.jsdelivr.net/gh/n0de-sudo/Perfect-Rules@main/Clash/rules/crypto.yaml"
-
-  disney:
-    type: http
-    behavior: classical
-    format: yaml
-    interval: 86400
-    url: "https://cdn.jsdelivr.net/gh/n0de-sudo/Perfect-Rules@main/Clash/rules/disney.yaml"
-
-  apple:
-    type: http
-    behavior: classical
-    format: yaml
-    interval: 86400
-    url: "https://cdn.jsdelivr.net/gh/n0de-sudo/Perfect-Rules@main/Clash/rules/apple.yaml"
-
-  google:
-    type: http
-    behavior: classical
-    format: yaml
-    interval: 86400
-    url: "https://cdn.jsdelivr.net/gh/n0de-sudo/Perfect-Rules@main/Clash/rules/google.yaml"
-
-  software:
-    type: http
-    behavior: classical
-    format: yaml
-    interval: 86400
-    url: "https://cdn.jsdelivr.net/gh/n0de-sudo/Perfect-Rules@main/Clash/rules/software.yaml"
+# -------------------- 嗅探 --------------------
+# Codex / Grok 会自己做 DoH，不走本机 53 端口。
+# 嗅探从 TLS 里取出域名，才能命中 AI 规则，而不是掉进默认代理。
+sniffer:
+  enable: true
+  force-dns-mapping: true
+  parse-pure-ip: true
+  override-destination: true
+  sniff:
+    TLS:
+      ports: [443, 8443]
+    HTTP:
+      ports: [80, 8080-8880]
+    QUIC:
+      ports: [443]
+  skip-domain:
+    - +.push.apple.com
+    - +.msftconnecttest.com
+    - +.msftncsi.com
 
 # -------------------- Proxy Groups --------------------
 proxy-groups:
@@ -359,28 +317,52 @@ rules:
   - "GEOSITE,private,DIRECT"
   - "GEOIP,private,DIRECT,no-resolve"
 
-  # 广告优先于软件进程规则
-  - "RULE-SET,ads,🛑 广告拦截 [系统]"
+  # 节点多为 TCP。拒绝 QUIC，让油管和谷歌退回 TCP。
+  - "AND,((NETWORK,udp),(DST-PORT,443)),REJECT"
 
-  # 软件进程分流
-  - "RULE-SET,software,🖥️ 软件分流 [自选]"
+  # 广告优先于应用规则
+  - "GEOSITE,category-ads-all,🛑 广告拦截 [系统]"
 
-  # AI
-  - "RULE-SET,ai,🤖 AI服务 [自选]"
+  # Android 包名。iOS 无法按应用匹配，会落到下面的域名规则。
+  - "PROCESS-NAME,ai.x.grok,🤖 AI服务 [自选]"
+  - "PROCESS-NAME,ai.x.grok.bot,🤖 AI服务 [自选]"
+  - "PROCESS-NAME,com.openai.chatgpt,🤖 AI服务 [自选]"
+  - "PROCESS-NAME,com.anthropic.claude,🤖 AI服务 [自选]"
+  - "PROCESS-NAME,com.google.android.apps.bard,🤖 AI服务 [自选]"
+  - "PROCESS-NAME,com.microsoft.copilot,🤖 AI服务 [自选]"
+
+  # 认证页和推送不走代理
+  - "DOMAIN,captive.apple.com,DIRECT"
+  - "DOMAIN-SUFFIX,push.apple.com,DIRECT"
+
+  # Android 应用
+  - "PROCESS-NAME,com.discord,🖥️ 软件分流 [自选]"
+  - "PROCESS-NAME,com.valvesoftware.android.steam.community,🖥️ 软件分流 [自选]"
+  - "PROCESS-NAME,com.epicgames.portal,🖥️ 软件分流 [自选]"
+  - "PROCESS-NAME,com.whatsapp,🖥️ 软件分流 [自选]"
+  - "PROCESS-NAME,com.whatsapp.w4b,🖥️ 软件分流 [自选]"
+  - "PROCESS-NAME,com.google.android.youtube,📺 油管专用 [自选]"
+  - "PROCESS-NAME,org.telegram.messenger,💬 电报专用 [自选]"
+  - "PROCESS-NAME,org.telegram.messenger.web,💬 电报专用 [自选]"
+
+  # AI。geosite 已含 openai.com、chatgpt.com、grok.com、x.ai
+  - "GEOSITE,category-ai-!cn,🤖 AI服务 [自选]"
 
   # YouTube
-  - "RULE-SET,youtube,📺 油管专用 [自选]"
+  - "GEOSITE,youtube,📺 油管专用 [自选]"
 
   # 币圈
-  - "RULE-SET,crypto,💰 币圈专用 [自选]"
+  - "GEOSITE,category-cryptocurrency,💰 币圈专用 [自选]"
+  - "DOMAIN-SUFFIX,long.xyz,💰 币圈专用 [自选]"
+  - "DOMAIN-SUFFIX,aicoin.com,💰 币圈专用 [自选]"
 
   # 流媒体
-  - "RULE-SET,disney,🎬 流媒体 [自选]"
+  - "GEOSITE,disney,🎬 流媒体 [自选]"
   - "GEOSITE,netflix,🎬 流媒体 [自选]"
 
   # Apple / Google
-  - "RULE-SET,apple,🍎 苹果服务 [自选]"
-  - "RULE-SET,google,🔍 谷歌服务 [自选]"
+  - "GEOSITE,apple,🍎 苹果服务 [自选]"
+  - "GEOSITE,google,🔍 谷歌服务 [自选]"
 
   # Telegram / Microsoft
   - "GEOSITE,telegram,💬 电报专用 [自选]"
