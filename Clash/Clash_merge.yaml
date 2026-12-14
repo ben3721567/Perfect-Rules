@@ -1,18 +1,211 @@
-// FlClash 扩展脚本
-// 粘贴到「扩展」里的扩展脚本，整份替换编辑器内容。
-// 不要粘贴 YAML。本文件用在已有机场订阅上，节点仍来自订阅。
+// FlClash 手机扩展脚本 | 应用于已有订阅，节点由订阅提供。
+// 不支持 UDP 的线路可将 blockQUIC 改为 true。
 function main(config) {
-  var patch = {
-    "mode": "rule",
-    "ipv6": false,
+  const blockQUIC = false;
+  const proxies = Array.isArray(config.proxies) ? config.proxies : [];
+  const noise = /官网|官方网站|倒卖|公告|剩余流量|套餐到期|到期时间|距离下次重置|请认准|流量|剩余|到期|过期|套餐|订阅|重置|traffic|expire|subscription|reset|official/i;
+  const names = [...new Set(proxies
+    .map((proxy) => proxy && proxy.name)
+    .filter((name) => typeof name === "string" && name && !noise.test(name) && name.trim()))];
+
+  // 仅有 provider 或没有可识别的节点时保留订阅原配置。
+  if (!names.length) return config;
+  const take = (pattern) => names.filter((name) => pattern.test(name));
+  const hk = take(/🇭🇰|香港|Hong\s?Kong|(^|[^a-z])HK(?=[^a-z]|$)|(^|[^a-z])HKG(?=[^a-z]|$)/i);
+  const jp = take(/🇯🇵|日本|东京|大阪|Japan|Tokyo|Osaka|(^|[^a-z])JP(?=[^a-z]|$)|(^|[^a-z])JPN(?=[^a-z]|$)/i);
+  const sg = take(/🇸🇬|新加坡|Singapore|(^|[^a-z])SG(?=[^a-z]|$)|(^|[^a-z])SGP(?=[^a-z]|$)/i);
+  const us = take(/🇺🇸|美国|美國|洛杉矶|America|United\s?States|Los\s?Angeles|New\s?York|San\s?Francisco|(^|[^a-z])US(?=[^a-z]|$)|(^|[^a-z])USA(?=[^a-z]|$)/i);
+  const tw = take(/🇹🇼|台湾|台北|台灣|Taiwan|Taipei|(^|[^a-z])TW(?=[^a-z]|$)|(^|[^a-z])TWN(?=[^a-z]|$)/i);
+  const known = new Set([...hk, ...jp, ...sg, ...us, ...tw]);
+  const other = names.filter((name) => !known.has(name));
+
+  const regionOrder = [
+    "🇭🇰 香港节点 [系统]",
+    "🇯🇵 日本节点 [系统]",
+    "🇸🇬 新加坡节点 [系统]",
+    "🇺🇸 美国节点 [系统]",
+    "🇹🇼 台湾节点 [系统]",
+    "🌍 其他地区 [系统]",
+    "🌐 全部节点 [系统]",
+  ];
+
+  const urlTest = (name, list) => ({
+    name,
+    type: "url-test",
+    proxies: list,
+    url: "https://www.gstatic.com/generate_204",
+    "expected-status": 204,
+    interval: 900,
+    timeout: 5000,
+    "max-failed-times": 3,
+    tolerance: 80,
+    lazy: true,
+  });
+
+  const select = (name, list) => ({
+    name,
+    type: "select",
+    proxies: list,
+  });
+
+  const helpers = [
+    urlTest("🇭🇰 香港节点 [系统]", hk),
+    urlTest("🇯🇵 日本节点 [系统]", jp),
+    urlTest("🇸🇬 新加坡节点 [系统]", sg),
+    urlTest("🇺🇸 美国节点 [系统]", us),
+    urlTest("🇹🇼 台湾节点 [系统]", tw),
+    select("🌍 其他地区 [系统]", other),
+    select("🌐 全部节点 [系统]", names),
+    urlTest("♻️ 自动选择 [系统]", names),
+  ].filter(group => group.proxies.length);
+  const available = new Set(helpers.map(group => group.name));
+  const primary = "🚀 默认代理 [自选]";
+  const auto = "♻️ 自动选择 [系统]";
+  const regions = regionOrder.filter(name => available.has(name));
+  const service = (name, choices) => select(name, [...new Set([
+    ...choices.filter(item => available.has(item)),
+    primary, auto, ...regions, "DIRECT"
+  ])]);
+  const groups = [
+    select(primary, [auto, ...regions]),
+    service("🤖 AI服务 [自选]", [
+      "🇺🇸 美国节点 [系统]",
+      "🇯🇵 日本节点 [系统]",
+      "🇸🇬 新加坡节点 [系统]",
+      "🇭🇰 香港节点 [系统]",
+      "🇹🇼 台湾节点 [系统]",
+      "🌍 其他地区 [系统]",
+      "🌐 全部节点 [系统]",
+    ]),
+    service("📺 油管专用 [自选]", [
+      "🇭🇰 香港节点 [系统]",
+      "🇺🇸 美国节点 [系统]",
+      "🇯🇵 日本节点 [系统]",
+      "🇸🇬 新加坡节点 [系统]",
+      "🇹🇼 台湾节点 [系统]",
+      "🌍 其他地区 [系统]",
+      "🌐 全部节点 [系统]",
+    ]),
+    service("🎬 流媒体 [自选]", [
+      "🇺🇸 美国节点 [系统]",
+      "🇯🇵 日本节点 [系统]",
+      "🇭🇰 香港节点 [系统]",
+      "🇸🇬 新加坡节点 [系统]",
+      "🇹🇼 台湾节点 [系统]",
+      "🌍 其他地区 [系统]",
+      "🌐 全部节点 [系统]",
+    ]),
+    service("💬 电报专用 [自选]", [
+      "🇭🇰 香港节点 [系统]",
+      "🇸🇬 新加坡节点 [系统]",
+      "🇯🇵 日本节点 [系统]",
+      "🇺🇸 美国节点 [系统]",
+      "🇹🇼 台湾节点 [系统]",
+      "🌍 其他地区 [系统]",
+      "🌐 全部节点 [系统]",
+    ]),
+    service("Ⓜ️ 微软服务 [自选]", [
+      "🇯🇵 日本节点 [系统]",
+      "🇸🇬 新加坡节点 [系统]",
+      "🇺🇸 美国节点 [系统]",
+      "🇭🇰 香港节点 [系统]",
+      "🇹🇼 台湾节点 [系统]",
+      "🌍 其他地区 [系统]",
+      "🌐 全部节点 [系统]",
+    ]),
+    service("🍎 苹果服务 [自选]", [
+      "🇭🇰 香港节点 [系统]",
+      "🇯🇵 日本节点 [系统]",
+      "🇸🇬 新加坡节点 [系统]",
+      "🇺🇸 美国节点 [系统]",
+      "🇹🇼 台湾节点 [系统]",
+      "🌍 其他地区 [系统]",
+      "🌐 全部节点 [系统]",
+    ]),
+    service("🔍 谷歌服务 [自选]", [
+      "🇺🇸 美国节点 [系统]",
+      "🇯🇵 日本节点 [系统]",
+      "🇸🇬 新加坡节点 [系统]",
+      "🇭🇰 香港节点 [系统]",
+      "🇹🇼 台湾节点 [系统]",
+      "🌍 其他地区 [系统]",
+      "🌐 全部节点 [系统]",
+    ]),
+    service("💰 币圈专用 [自选]", [
+      "🇭🇰 香港节点 [系统]",
+      "🇸🇬 新加坡节点 [系统]",
+      "🇯🇵 日本节点 [系统]",
+      "🇺🇸 美国节点 [系统]",
+      "🇹🇼 台湾节点 [系统]",
+      "🌍 其他地区 [系统]",
+      "🌐 全部节点 [系统]",
+    ]),
+    select("🖥️ 软件分流 [自选]", [
+      "🚀 默认代理 [自选]",
+      "♻️ 自动选择 [系统]",
+      ...regions,
+      "DIRECT",
+    ]),
+    select("🛑 广告拦截 [系统]", ["REJECT", "DIRECT"]),
+    ...helpers,
+  ];
+
+  const rules = [
+    "GEOSITE,private,DIRECT",
+    "GEOIP,private,DIRECT,no-resolve",
+    ...(blockQUIC ? ["AND,((NETWORK,udp),(DST-PORT,443)),REJECT"] : []),
+    "GEOSITE,category-ads-all,🛑 广告拦截 [系统]",
+    "DOMAIN,captive.apple.com,DIRECT",
+    "DOMAIN-SUFFIX,push.apple.com,DIRECT",
+    "DOMAIN-SUFFIX,chatgpt.com,🤖 AI服务 [自选]",
+    "DOMAIN-SUFFIX,openai.com,🤖 AI服务 [自选]",
+    "DOMAIN-SUFFIX,oaistatic.com,🤖 AI服务 [自选]",
+    "DOMAIN-SUFFIX,oaiusercontent.com,🤖 AI服务 [自选]",
+    "DOMAIN-SUFFIX,claude.ai,🤖 AI服务 [自选]",
+    "DOMAIN-SUFFIX,anthropic.com,🤖 AI服务 [自选]",
+    "DOMAIN-SUFFIX,gemini.google.com,🤖 AI服务 [自选]",
+    "DOMAIN-SUFFIX,aistudio.google.com,🤖 AI服务 [自选]",
+    "DOMAIN-SUFFIX,generativelanguage.googleapis.com,🤖 AI服务 [自选]",
+    "DOMAIN-SUFFIX,grok.com,🤖 AI服务 [自选]",
+    "DOMAIN-SUFFIX,x.ai,🤖 AI服务 [自选]",
+    "GEOSITE,category-ai-!cn,🤖 AI服务 [自选]",
+    "GEOSITE,youtube,📺 油管专用 [自选]",
+    "GEOSITE,category-cryptocurrency,💰 币圈专用 [自选]",
+    "DOMAIN-SUFFIX,long.xyz,💰 币圈专用 [自选]",
+    "DOMAIN-SUFFIX,aicoin.com,💰 币圈专用 [自选]",
+    "GEOSITE,disney,🎬 流媒体 [自选]",
+    "GEOSITE,netflix,🎬 流媒体 [自选]",
+    "GEOSITE,apple,🍎 苹果服务 [自选]",
+    "GEOSITE,google,🔍 谷歌服务 [自选]",
+    "GEOSITE,telegram,💬 电报专用 [自选]",
+    "GEOSITE,microsoft,Ⓜ️ 微软服务 [自选]",
+    "DOMAIN-SUFFIX,discord.com,🖥️ 软件分流 [自选]",
+    "DOMAIN-SUFFIX,discord.gg,🖥️ 软件分流 [自选]",
+    "DOMAIN-SUFFIX,discordapp.net,🖥️ 软件分流 [自选]",
+    "DOMAIN-SUFFIX,discordapp.com,🖥️ 软件分流 [自选]",
+    "DOMAIN-SUFFIX,discord.media,🖥️ 软件分流 [自选]",
+    "DOMAIN-SUFFIX,steampowered.com,🖥️ 软件分流 [自选]",
+    "DOMAIN-SUFFIX,steamcommunity.com,🖥️ 软件分流 [自选]",
+    "DOMAIN-SUFFIX,steamstatic.com,🖥️ 软件分流 [自选]",
+    "DOMAIN-SUFFIX,epicgames.com,🖥️ 软件分流 [自选]",
+    "DOMAIN-SUFFIX,whatsapp.com,🖥️ 软件分流 [自选]",
+    "DOMAIN-SUFFIX,whatsapp.net,🖥️ 软件分流 [自选]",
+    "GEOSITE,CN,DIRECT",
+    "GEOIP,CN,DIRECT,no-resolve",
+    "MATCH,🚀 默认代理 [自选]",
+  ];
+
+  return {
+    ...config,
+    mode: "rule",
+    ipv6: false,
     "geodata-mode": true,
+    "find-process-mode": "off",
     "unified-delay": true,
     "tcp-concurrent": true,
-    "find-process-mode": "always",
-    "dns": {
-      "enable": true,
-      "listen": "127.0.0.1:1053",
-      "ipv6": false,
+    dns: {
+      enable: true,
+      ipv6: false,
       "prefer-h3": false,
       "enhanced-mode": "fake-ip",
       "fake-ip-range": "198.18.0.1/16",
@@ -24,358 +217,47 @@ function main(config) {
         "+.home.arpa",
         "+.push.apple.com",
         "+.msftconnecttest.com",
-        "+.msftncsi.com"
+        "+.msftncsi.com",
       ],
       "respect-rules": true,
-      "default-nameserver": [
-        "223.5.5.5",
-        "223.6.6.6"
-      ],
-      "nameserver": [
+      "default-nameserver": ["223.5.5.5", "223.6.6.6"],
+      nameserver: [
         "https://dns.cloudflare.com/dns-query",
-        "https://dns.google/dns-query"
+        "https://dns.google/dns-query",
       ],
       "direct-nameserver": [
         "https://doh.pub/dns-query",
-        "https://dns.alidns.com/dns-query"
+        "https://dns.alidns.com/dns-query",
       ],
       "nameserver-policy": {
         "geosite:cn": [
           "https://doh.pub/dns-query",
-          "https://dns.alidns.com/dns-query"
-        ]
+          "https://dns.alidns.com/dns-query",
+        ],
       },
       "proxy-server-nameserver": [
         "https://doh.pub/dns-query",
-        "https://dns.alidns.com/dns-query"
-      ]
+        "https://dns.alidns.com/dns-query",
+      ],
     },
-    "sniffer": {
-      "enable": true,
+    sniffer: {
+      enable: true,
       "force-dns-mapping": true,
       "parse-pure-ip": true,
       "override-destination": true,
-      "sniff": {
-        "TLS": {
-          "ports": [
-            443,
-            8443
-          ]
-        },
-        "HTTP": {
-          "ports": [
-            80,
-            "8080-8880"
-          ]
-        },
-        "QUIC": {
-          "ports": [
-            443
-          ]
-        }
+      sniff: {
+        TLS: { ports: [443, 8443] },
+        HTTP: { ports: [80, "8080-8880"] },
+        QUIC: { ports: [443] },
       },
       "skip-domain": [
         "+.push.apple.com",
         "+.msftconnecttest.com",
-        "+.msftncsi.com"
-      ]
+        "+.msftncsi.com",
+      ],
     },
-    "proxy-groups": [
-      {
-        "name": "🚀 默认代理 [自选]",
-        "type": "select",
-        "proxies": [
-          "♻️ 自动选择 [系统]",
-          "🇭🇰 香港节点 [系统]",
-          "🇯🇵 日本节点 [系统]",
-          "🇸🇬 新加坡节点 [系统]",
-          "🇺🇸 美国节点 [系统]",
-          "🇹🇼 台湾节点 [系统]",
-          "🌍 其他地区 [系统]",
-          "🌐 全部节点 [系统]"
-        ]
-      },
-      {
-        "name": "🤖 AI服务 [自选]",
-        "type": "select",
-        "proxies": [
-          "🇺🇸 美国节点 [系统]",
-          "🇯🇵 日本节点 [系统]",
-          "🇸🇬 新加坡节点 [系统]",
-          "🇭🇰 香港节点 [系统]",
-          "🇹🇼 台湾节点 [系统]",
-          "🌍 其他地区 [系统]",
-          "🌐 全部节点 [系统]",
-          "DIRECT"
-        ]
-      },
-      {
-        "name": "📺 油管专用 [自选]",
-        "type": "select",
-        "proxies": [
-          "🇭🇰 香港节点 [系统]",
-          "🇺🇸 美国节点 [系统]",
-          "🇯🇵 日本节点 [系统]",
-          "🇸🇬 新加坡节点 [系统]",
-          "🇹🇼 台湾节点 [系统]",
-          "🌍 其他地区 [系统]",
-          "🌐 全部节点 [系统]",
-          "DIRECT"
-        ]
-      },
-      {
-        "name": "🎬 流媒体 [自选]",
-        "type": "select",
-        "proxies": [
-          "🇺🇸 美国节点 [系统]",
-          "🇯🇵 日本节点 [系统]",
-          "🇭🇰 香港节点 [系统]",
-          "🇸🇬 新加坡节点 [系统]",
-          "🇹🇼 台湾节点 [系统]",
-          "🌍 其他地区 [系统]",
-          "🌐 全部节点 [系统]",
-          "DIRECT"
-        ]
-      },
-      {
-        "name": "💬 电报专用 [自选]",
-        "type": "select",
-        "proxies": [
-          "🇭🇰 香港节点 [系统]",
-          "🇸🇬 新加坡节点 [系统]",
-          "🇯🇵 日本节点 [系统]",
-          "🇺🇸 美国节点 [系统]",
-          "🇹🇼 台湾节点 [系统]",
-          "🌍 其他地区 [系统]",
-          "🌐 全部节点 [系统]",
-          "DIRECT"
-        ]
-      },
-      {
-        "name": "Ⓜ️ 微软服务 [自选]",
-        "type": "select",
-        "proxies": [
-          "🇯🇵 日本节点 [系统]",
-          "🇸🇬 新加坡节点 [系统]",
-          "🇺🇸 美国节点 [系统]",
-          "🇭🇰 香港节点 [系统]",
-          "🇹🇼 台湾节点 [系统]",
-          "🌍 其他地区 [系统]",
-          "🌐 全部节点 [系统]",
-          "DIRECT"
-        ]
-      },
-      {
-        "name": "🍎 苹果服务 [自选]",
-        "type": "select",
-        "proxies": [
-          "🇭🇰 香港节点 [系统]",
-          "🇯🇵 日本节点 [系统]",
-          "🇸🇬 新加坡节点 [系统]",
-          "🇺🇸 美国节点 [系统]",
-          "🇹🇼 台湾节点 [系统]",
-          "🌍 其他地区 [系统]",
-          "🌐 全部节点 [系统]",
-          "DIRECT"
-        ]
-      },
-      {
-        "name": "🔍 谷歌服务 [自选]",
-        "type": "select",
-        "proxies": [
-          "🇺🇸 美国节点 [系统]",
-          "🇯🇵 日本节点 [系统]",
-          "🇸🇬 新加坡节点 [系统]",
-          "🇭🇰 香港节点 [系统]",
-          "🇹🇼 台湾节点 [系统]",
-          "🌍 其他地区 [系统]",
-          "🌐 全部节点 [系统]",
-          "DIRECT"
-        ]
-      },
-      {
-        "name": "💰 币圈专用 [自选]",
-        "type": "select",
-        "proxies": [
-          "🇭🇰 香港节点 [系统]",
-          "🇸🇬 新加坡节点 [系统]",
-          "🇯🇵 日本节点 [系统]",
-          "🇺🇸 美国节点 [系统]",
-          "🇹🇼 台湾节点 [系统]",
-          "🌍 其他地区 [系统]",
-          "🌐 全部节点 [系统]",
-          "DIRECT"
-        ]
-      },
-      {
-        "name": "🖥️ 软件分流 [自选]",
-        "type": "select",
-        "proxies": [
-          "🚀 默认代理 [自选]",
-          "♻️ 自动选择 [系统]",
-          "🇭🇰 香港节点 [系统]",
-          "🇯🇵 日本节点 [系统]",
-          "🇸🇬 新加坡节点 [系统]",
-          "🇺🇸 美国节点 [系统]",
-          "🇹🇼 台湾节点 [系统]",
-          "🌍 其他地区 [系统]",
-          "🌐 全部节点 [系统]",
-          "DIRECT"
-        ]
-      },
-      {
-        "name": "🌐 全部节点 [系统]",
-        "type": "select",
-        "include-all-proxies": true,
-        "exclude-type": "direct",
-        "exclude-filter": "(?i)官网|流量|剩余|到期|过期|套餐|订阅|重置|traffic|expire|expired|subscription|reset|official|website"
-      },
-      {
-        "name": "♻️ 自动选择 [系统]",
-        "type": "url-test",
-        "include-all-proxies": true,
-        "exclude-type": "direct",
-        "filter": "(?i)^(?!.*(?:官网|流量|剩余|到期|过期|套餐|订阅|重置|traffic|expire|expired|subscription|reset|official|website)).*$",
-        "url": "https://cp.cloudflare.com/generate_204",
-        "expected-status": 204,
-        "interval": 300,
-        "timeout": 5000,
-        "max-failed-times": 3,
-        "tolerance": 50,
-        "lazy": true
-      },
-      {
-        "name": "🇭🇰 香港节点 [系统]",
-        "type": "url-test",
-        "include-all-proxies": true,
-        "filter": "(?i)^(?=.*(?:🇭🇰|香港|Hong[ -]?Kong|\\bHK[0-9]*\\b|\\bHKG[0-9]*\\b))(?!.*(?:官网|流量|剩余|到期|过期|套餐|订阅|重置|traffic|expire|expired|subscription|reset|official|website)).*$",
-        "exclude-type": "direct",
-        "url": "https://cp.cloudflare.com/generate_204",
-        "expected-status": 204,
-        "interval": 300,
-        "timeout": 5000,
-        "max-failed-times": 3,
-        "tolerance": 50,
-        "lazy": true
-      },
-      {
-        "name": "🇯🇵 日本节点 [系统]",
-        "type": "url-test",
-        "include-all-proxies": true,
-        "filter": "(?i)^(?=.*(?:🇯🇵|日本|Japan|Tokyo|Osaka|\\bJP[0-9]*\\b|\\bJPN[0-9]*\\b))(?!.*(?:官网|流量|剩余|到期|过期|套餐|订阅|重置|traffic|expire|expired|subscription|reset|official|website)).*$",
-        "exclude-type": "direct",
-        "url": "https://cp.cloudflare.com/generate_204",
-        "expected-status": 204,
-        "interval": 300,
-        "timeout": 5000,
-        "max-failed-times": 3,
-        "tolerance": 50,
-        "lazy": true
-      },
-      {
-        "name": "🇸🇬 新加坡节点 [系统]",
-        "type": "url-test",
-        "include-all-proxies": true,
-        "filter": "(?i)^(?=.*(?:🇸🇬|新加坡|Singapore|\\bSG[0-9]*\\b|\\bSGP[0-9]*\\b))(?!.*(?:官网|流量|剩余|到期|过期|套餐|订阅|重置|traffic|expire|expired|subscription|reset|official|website)).*$",
-        "exclude-type": "direct",
-        "url": "https://cp.cloudflare.com/generate_204",
-        "expected-status": 204,
-        "interval": 300,
-        "timeout": 5000,
-        "max-failed-times": 3,
-        "tolerance": 50,
-        "lazy": true
-      },
-      {
-        "name": "🇺🇸 美国节点 [系统]",
-        "type": "url-test",
-        "include-all-proxies": true,
-        "filter": "(?i)^(?=.*(?:🇺🇸|美国|United[ -]?States|Los[ -]?Angeles|New[ -]?York|San[ -]?Francisco|\\bUS[0-9]*\\b|\\bUSA[0-9]*\\b))(?!.*(?:官网|流量|剩余|到期|过期|套餐|订阅|重置|traffic|expire|expired|subscription|reset|official|website)).*$",
-        "exclude-type": "direct",
-        "url": "https://cp.cloudflare.com/generate_204",
-        "expected-status": 204,
-        "interval": 300,
-        "timeout": 5000,
-        "max-failed-times": 3,
-        "tolerance": 50,
-        "lazy": true
-      },
-      {
-        "name": "🇹🇼 台湾节点 [系统]",
-        "type": "url-test",
-        "include-all-proxies": true,
-        "filter": "(?i)^(?=.*(?:🇹🇼|台湾|Taiwan|Taipei|\\bTW[0-9]*\\b|\\bTWN[0-9]*\\b))(?!.*(?:官网|流量|剩余|到期|过期|套餐|订阅|重置|traffic|expire|expired|subscription|reset|official|website)).*$",
-        "exclude-type": "direct",
-        "url": "https://cp.cloudflare.com/generate_204",
-        "expected-status": 204,
-        "interval": 300,
-        "timeout": 5000,
-        "max-failed-times": 3,
-        "tolerance": 50,
-        "lazy": true
-      },
-      {
-        "name": "🌍 其他地区 [系统]",
-        "type": "select",
-        "include-all-proxies": true,
-        "exclude-type": "direct",
-        "exclude-filter": "(?i)官网|流量|剩余|到期|过期|套餐|订阅|重置|traffic|expire|expired|subscription|reset|official|website|🇭🇰|🇯🇵|🇸🇬|🇺🇸|🇹🇼|香港|日本|新加坡|美国|台湾|\\bHK[0-9]*\\b|\\bHKG[0-9]*\\b|\\bJP[0-9]*\\b|\\bJPN[0-9]*\\b|\\bSG[0-9]*\\b|\\bSGP[0-9]*\\b|\\bUS[0-9]*\\b|\\bUSA[0-9]*\\b|\\bTW[0-9]*\\b|\\bTWN[0-9]*\\b|Hong[ -]?Kong|Japan|Tokyo|Osaka|Singapore|United[ -]?States|Los[ -]?Angeles|New[ -]?York|San[ -]?Francisco|Taiwan|Taipei"
-      },
-      {
-        "name": "🛑 广告拦截 [系统]",
-        "type": "select",
-        "proxies": [
-          "REJECT",
-          "DIRECT"
-        ]
-      }
-    ],
-    "rules": [
-      "GEOSITE,private,DIRECT",
-      "GEOIP,private,DIRECT,no-resolve",
-      "AND,((NETWORK,udp),(DST-PORT,443)),REJECT",
-      "GEOSITE,category-ads-all,🛑 广告拦截 [系统]",
-      "PROCESS-NAME,ai.x.grok,🤖 AI服务 [自选]",
-      "PROCESS-NAME,ai.x.grok.bot,🤖 AI服务 [自选]",
-      "PROCESS-NAME,com.openai.chatgpt,🤖 AI服务 [自选]",
-      "PROCESS-NAME,com.anthropic.claude,🤖 AI服务 [自选]",
-      "PROCESS-NAME,com.google.android.apps.bard,🤖 AI服务 [自选]",
-      "PROCESS-NAME,com.microsoft.copilot,🤖 AI服务 [自选]",
-      "DOMAIN,captive.apple.com,DIRECT",
-      "DOMAIN-SUFFIX,push.apple.com,DIRECT",
-      "PROCESS-NAME,com.discord,🖥️ 软件分流 [自选]",
-      "PROCESS-NAME,com.valvesoftware.android.steam.community,🖥️ 软件分流 [自选]",
-      "PROCESS-NAME,com.epicgames.portal,🖥️ 软件分流 [自选]",
-      "PROCESS-NAME,com.whatsapp,🖥️ 软件分流 [自选]",
-      "PROCESS-NAME,com.whatsapp.w4b,🖥️ 软件分流 [自选]",
-      "PROCESS-NAME,com.google.android.youtube,📺 油管专用 [自选]",
-      "PROCESS-NAME,org.telegram.messenger,💬 电报专用 [自选]",
-      "PROCESS-NAME,org.telegram.messenger.web,💬 电报专用 [自选]",
-      "GEOSITE,category-ai-!cn,🤖 AI服务 [自选]",
-      "GEOSITE,youtube,📺 油管专用 [自选]",
-      "GEOSITE,category-cryptocurrency,💰 币圈专用 [自选]",
-      "DOMAIN-SUFFIX,long.xyz,💰 币圈专用 [自选]",
-      "DOMAIN-SUFFIX,aicoin.com,💰 币圈专用 [自选]",
-      "GEOSITE,disney,🎬 流媒体 [自选]",
-      "GEOSITE,netflix,🎬 流媒体 [自选]",
-      "GEOSITE,apple,🍎 苹果服务 [自选]",
-      "GEOSITE,google,🔍 谷歌服务 [自选]",
-      "GEOSITE,telegram,💬 电报专用 [自选]",
-      "GEOSITE,microsoft,Ⓜ️ 微软服务 [自选]",
-      "GEOSITE,CN,DIRECT",
-      "GEOIP,CN,DIRECT,no-resolve",
-      "MATCH,🚀 默认代理 [自选]"
-    ]
+    proxies,
+    "proxy-groups": groups,
+    rules,
   };
-  config["mode"] = patch["mode"];
-  config["ipv6"] = patch["ipv6"];
-  config["geodata-mode"] = patch["geodata-mode"];
-  config["unified-delay"] = patch["unified-delay"];
-  config["tcp-concurrent"] = patch["tcp-concurrent"];
-  config["find-process-mode"] = patch["find-process-mode"];
-  config["dns"] = patch["dns"];
-  config["sniffer"] = patch["sniffer"];
-  config["proxy-groups"] = patch["proxy-groups"];
-  config["rules"] = patch["rules"];
-  return config;
 }
